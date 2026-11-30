@@ -1,4 +1,5 @@
 from asr.models.base import ASRModel
+from asr.evaluation.normalisation import normalize_prediction_for_metrics, normalize_reference_for_metrics
 import torch
 from pathlib import Path
 from typing import Any
@@ -39,13 +40,33 @@ class ASREvaluator:
         
         elapsed = time.monotonic() - started
         
+        for record in records:
+            record["reference_normalized"] = normalize_reference_for_metrics(
+                record["reference"]
+            )
+            record["prediction_normalized"] = normalize_prediction_for_metrics(
+                record["prediction"]
+            )
+
         references = [record["reference"] for record in records]
         hypotheses = [record["prediction"] for record in records]
+        normalized_references = [
+            record["reference_normalized"] for record in records
+        ]
+        normalized_hypotheses = [
+            record["prediction_normalized"] for record in records
+        ]
         
         metrics = {
             "n_samples": len(records),
             "WER": jiwer.wer(references, hypotheses),
             "CER": jiwer.cer(references, hypotheses),
+            "WER_normalized": jiwer.wer(
+                normalized_references, normalized_hypotheses
+            ),
+            "CER_normalized": jiwer.cer(
+                normalized_references, normalized_hypotheses
+            ),
             "total_time_seconds": round(elapsed, 3),
             "seconds_per_sample": (
                 round(elapsed / len(records), 3)
