@@ -1,7 +1,7 @@
 import typer
 
 from asr.config.loader import load_config
-from asr.experiments.runner import run_evaluation
+from asr.evaluation.runner import run_evaluation
 
 
 app = typer.Typer(

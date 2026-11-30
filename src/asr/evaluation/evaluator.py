@@ -56,4 +56,12 @@ class ASREvaluator:
         with (output_dir / "metrics.json").open("w", encoding="utf-8") as file:
             json.dump(metrics, file, indent=2, ensure_ascii=False)
         
+        with (output_dir / "predictions.jsonl").open("w", encoding="utf-8") as file:
+            file.write(
+                "\n".join(
+                    json.dumps(record, ensure_ascii=False)
+                    for record in records
+                ) + "\n"
+            )
+        
         return metrics
