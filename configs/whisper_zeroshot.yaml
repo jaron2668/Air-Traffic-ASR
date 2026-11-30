@@ -1,0 +1,47 @@
+# Experiment metadata
+experiment:
+    name: whisper_zeroshot
+    seed: 42
+    output_dir: results
+
+# Model configuration
+model:
+    type: whisper
+    name: openai/whisper-large-v3-turbo
+    adapter: null
+    prompt: null
+
+    params:
+        language: en
+        task: transcribe
+
+        # Generation
+        num_beams: 1
+        max_new_tokens: 128
+
+        # Torch
+        device: auto
+        dtype: auto
+
+# Dataset configuration
+data:
+    sampling_rate: 16000
+
+    datasets:
+        - name: uwb_atcc
+          split: test
+
+# Runtime configuration
+runtime:
+    batch_size: 8
+    num_workers: 0
+    pin_memory: true
+
+# Training configuration
+# Not used during evaluation, but available for future training runs.
+training:
+    epochs: 5
+    learning_rate: 0.0001
+    weight_decay: 0.01
+    warmup_steps: 500
+    gradient_accumulation_steps: 1

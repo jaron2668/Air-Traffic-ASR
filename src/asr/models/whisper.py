@@ -1,10 +1,26 @@
 from asr.models.base import ASRModel
-from asr.models.config import WhisperConfig
 import torch
 from torch import nn
-from transformers import PreTrainedModel, WhisperForConditionalGeneration, WhisperProcessor
+from transformers import WhisperForConditionalGeneration, WhisperProcessor
 from typing import Any
 import numpy as np
+from dataclasses import dataclass
+
+@dataclass
+class WhisperConfig:
+    model_name: str = "openai/whisper-large-v3-turbo"
+    adapter: str | None = None
+    prompt: str | None = None
+    
+    language: str = "en"
+    task: str = "transcribe"
+    
+    num_beams: int = 1
+    max_new_tokens: int = 128
+    
+    
+    device: str = "auto"
+    dtype: str = "auto"
 
 class WhisperModel(ASRModel):
     
@@ -61,7 +77,7 @@ class WhisperModel(ASRModel):
     def transcribe(self, audio_batch: list[np.ndarray], prompt: str | None = None, **kwargs):
         self.eval()
         
-        features = self.processor.feature_extractor(audio_batch, sampling_rate=16000, return_tensors="pt").input_features
+        features = self.processor.feature_extractor(audio_batch, sampling_rate=16000, return_tensors="pt").input_features # type: ignore # TODO FIX ME
         features = features.to(device=self.device, dtype=self.dtype)
         
         generation = {
