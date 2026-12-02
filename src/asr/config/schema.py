@@ -10,10 +10,23 @@ class ExperimentConfig:
 
 
 @dataclass
+class AdapterConfig:
+    method: str = "lora"
+    path: str | None = None
+
+    r: int = 8
+    alpha: int = 16
+    dropout: float = 0.05
+    target_modules: list[str] = field(
+        default_factory=lambda: ["q_proj", "v_proj"]
+    )
+
+
+@dataclass
 class ModelConfig:
     type: str
     name: str
-    adapter: str | None = None
+    adapter: AdapterConfig | None = None
     prompt: str | None = None
     params: dict[str, Any] = field(default_factory=dict)
 
@@ -21,13 +34,17 @@ class ModelConfig:
 @dataclass
 class DatasetConfig:
     name: str
-    split: str = "test"
+    split: str
+    fraction: float = 1.0
 
 
 @dataclass
 class DataConfig:
-    datasets: list[DatasetConfig]
     sampling_rate: int = 16000
+    
+    train: list[DatasetConfig] = field(default_factory=list)
+    validation: list[DatasetConfig] = field(default_factory=list)
+    test: list[DatasetConfig] = field(default_factory=list)
 
 
 @dataclass
@@ -44,6 +61,8 @@ class TrainingConfig:
     weight_decay: float = 0.01
     warmup_steps: int = 0
     gradient_accumulation_steps: int = 1
+    max_grad_norm: float = 1.0
+    save_every_epoch: bool = True
 
 
 @dataclass

@@ -98,7 +98,3 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(record["reference_normalized"], "runway nine")
         self.assertEqual(record["prediction_normalized"], "runway nine")
         self.assertTrue(model.training)
-
-
-if __name__ == "__main__":
-    unittest.main()

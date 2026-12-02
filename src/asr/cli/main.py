@@ -1,8 +1,7 @@
 import typer
-
 from asr.config.loader import load_config
 from asr.evaluation.runner import run_evaluation
-
+from asr.training.runner import run_training
 
 app = typer.Typer(
     name="asr",
@@ -36,11 +35,31 @@ def evaluate(
         typer.echo(f"{name}: {value}")
 
 
+
 @app.command()
-def train():
+def train(
+    config: str = typer.Option(
+        ...,
+        "--config",
+        "-c",
+        help="Path to training experiment YAML config.",
+    ),
+    overrides: list[str] = typer.Option(
+        [],
+        "--set",
+        help="Override config values (key=value).",
+    ),
+):
     """Train an ASR model."""
 
-    typer.echo("Training is not implemented yet.")
+    cfg = load_config(config, overrides)
+    metrics = run_training(cfg)
+
+    typer.echo("\nTraining results:")
+
+    for name, value in metrics.items():
+        typer.echo(f"{name}: {value}")
+
 
 
 if __name__ == "__main__":

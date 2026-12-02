@@ -1,4 +1,5 @@
 from asr.models.base import ASRModel
+from asr.config.schema import AdapterConfig
 import torch
 from torch import nn
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
@@ -9,7 +10,7 @@ from dataclasses import dataclass
 @dataclass
 class WhisperConfig:
     model_name: str = "openai/whisper-large-v3-turbo"
-    adapter: str | None = None
+    adapter: AdapterConfig | None = None
     prompt: str | None = None
     
     language: str = "en"
@@ -18,13 +19,13 @@ class WhisperConfig:
     num_beams: int = 1
     max_new_tokens: int = 128
     
-    
     device: str = "auto"
     dtype: str = "auto"
 
+
 class WhisperModel(ASRModel):
     
-    def __init__(self, config: WhisperConfig):
+    def __init__(self, config: WhisperConfig, training: bool = False):
         super().__init__()
         
         self.config = config
@@ -55,14 +56,18 @@ class WhisperModel(ASRModel):
         
         self.model = WhisperForConditionalGeneration.from_pretrained(config.model_name, torch_dtype=self.dtype)
         
+        self.model.generation_config.language = config.language
+        self.model.generation_config.task = config.task
+
+        self.processor.tokenizer.set_prefix_tokens(
+            language=config.language,
+            task=config.task,
+        )
+
+        
         # load LoRA
-        if config.adapter:
-            from peft import PeftModel
-            self.model = PeftModel.from_pretrained(
-                self.model,
-                config.adapter,
-                is_trainable=True,
-            )
+        if config.adapter is not None:
+            self._load_or_create_adapter(training)
         
         self.model.to(device=self.device) # type: ignore # TODO fix for pylance should work rn but its not beautiful
     
@@ -107,3 +112,127 @@ class WhisperModel(ASRModel):
             ]
 
         return [text.strip() for text in transcripts]
+    
+    
+    def prepare_training_batch(
+        self,
+        batch: dict[str, Any],
+    ) -> dict[str, torch.Tensor]:
+
+        audio_batch = batch["audio"]
+        texts = [sample.text for sample in batch["samples"]]
+
+        # extract audio features
+        features = self.processor.feature_extractor(
+            audio_batch,
+            sampling_rate=16000,
+            return_tensors="pt",
+        ).input_features
+
+        features = features.to(
+            device=self.device,
+            dtype=self.dtype,
+        )
+
+        tokenized = self.processor.tokenizer(
+            texts,
+            padding=True,
+            return_attention_mask=True,
+            return_tensors="pt",
+        )
+        
+        labels = tokenized.input_ids
+        
+        # mask the padding positions
+        labels = labels.masked_fill(
+            tokenized.attention_mask.ne(1),
+            -100,
+        )
+        return {
+            "input_features": features,
+            "labels": labels.to(self.device),
+        }
+    
+    
+    def _load_or_create_adapter(self, training: bool) -> None:
+
+        from pathlib import Path
+        from peft import LoraConfig, PeftModel, get_peft_model
+
+        adapter = self.config.adapter
+
+        if adapter is None:
+            return
+
+        if adapter.method != "lora":
+            raise ValueError(f"Unsupported adapter method: {adapter.method}")
+
+        if adapter.path is None:
+            raise ValueError("An adapter path must be configured")
+
+        adapter_path = Path(adapter.path)
+
+        # existing adapter -> load it
+        if adapter_path.exists():
+
+            if not (adapter_path / "adapter_config.json").exists():
+                raise ValueError(f"Invalid LoRA adapter directory: {adapter_path}")
+
+            self.model = PeftModel.from_pretrained(
+                self.model,
+                str(adapter_path),
+                is_trainable=training,
+            )
+
+            print(f"Loaded LoRA adapter from {adapter_path}")
+
+        else:
+
+            # evaluation must never silently create an untrained adapter
+            if not training:
+                raise FileNotFoundError(f"LoRA adapter not found: {adapter_path}")
+
+            # create new LoRA adapter
+            lora_config = LoraConfig(
+                r=adapter.r,
+                lora_alpha=adapter.alpha,
+                lora_dropout=adapter.dropout,
+                target_modules=adapter.target_modules,
+                bias="none",
+                task_type=None,
+            )
+
+            self.model = get_peft_model(
+                self.model,
+                lora_config,
+            )
+
+            print(f"Created new LoRA adapter for {adapter_path}")
+
+        self.model.print_trainable_parameters()
+
+
+    def save_adapter(self) -> None:
+
+        if self.config.adapter is None:
+            raise RuntimeError("Cannot save adapter: no adapter configured")
+
+        if not hasattr(self.model, "save_pretrained"):
+            raise RuntimeError("Current model does not support adapter saving")
+
+        from pathlib import Path
+
+        if self.config.adapter.path is None:
+            raise RuntimeError("Adapter path is not configured.")
+
+        adapter_path = Path(self.config.adapter.path)
+
+        adapter_path.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        self.model.save_pretrained(str(adapter_path))
+
+        print(f"Saved LoRA adapter to {adapter_path}")
+

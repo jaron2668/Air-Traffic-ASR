@@ -14,3 +14,13 @@ class ASRModel(nn.Module, ABC):
     def transcribe(self, audio_batch: list[np.ndarray], **kwargs) -> list[str]:
         """Generate text predictions from audio"""
         pass
+    
+    @abstractmethod
+    def prepare_training_batch(self, batch: dict[str, Any]) -> dict[str, Any]:
+        """Prepare a batch for model-specific training."""
+        pass
+    
+    @abstractmethod
+    def save_adapter(self) -> None:
+        """Save the trained model adapter."""
+        pass

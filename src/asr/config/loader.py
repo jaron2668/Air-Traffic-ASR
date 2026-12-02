@@ -6,6 +6,7 @@ import yaml
 from asr.config.schema import (
     ASRConfig,
     ExperimentConfig,
+    AdapterConfig,
     ModelConfig,
     DatasetConfig,
     DataConfig,
@@ -35,16 +36,49 @@ def load_config(
         current[keys[-1]] = yaml.safe_load(value)
 
     # create config objects
+    
+    data_raw = raw["data"]
+
+    data_config = DataConfig(
+        sampling_rate=data_raw.get("sampling_rate", 16000),
+
+        train=[
+            DatasetConfig(**dataset)
+            for dataset in data_raw.get("train", [])
+        ],
+
+        validation=[
+            DatasetConfig(**dataset)
+            for dataset in data_raw.get("validation", [])
+        ],
+
+        test=[
+            DatasetConfig(**dataset)
+            for dataset in data_raw.get("test", [])
+        ],
+    )
+    
+    model_raw = raw["model"]
+
+    adapter_raw = model_raw.get("adapter")
+
+    adapter_config = (
+        AdapterConfig(**adapter_raw)
+        if adapter_raw is not None
+        else None
+    )
+    
+    model_config = ModelConfig(
+        type=model_raw["type"],
+        name=model_raw["name"],
+        adapter=adapter_config,
+        prompt=model_raw.get("prompt"),
+        params=model_raw.get("params", {}),
+    )
     return ASRConfig(
         experiment=ExperimentConfig(**raw["experiment"]),
-        model=ModelConfig(**raw["model"]),
-        data=DataConfig(
-            datasets=[
-                DatasetConfig(**dataset)
-                for dataset in raw["data"]["datasets"]
-            ],
-            sampling_rate=raw["data"].get("sampling_rate", 16000),
-        ),
+        model=model_config,
+        data=data_config,
         runtime=RuntimeConfig(**raw.get("runtime", {})),
         training=TrainingConfig(**raw.get("training", {})),
     )
