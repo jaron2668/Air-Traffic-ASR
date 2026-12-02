@@ -1,14 +1,12 @@
 experiment:
     name: whisper_lora
     seed: 42
-    output_dir: results
 
 model:
     type: whisper
     name: openai/whisper-large-v3-turbo
     adapter:
         method: lora
-        path: results/whisper_lora/adapter
         r: 8
         alpha: 16
         dropout: 0.05

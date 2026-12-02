@@ -1,7 +1,6 @@
 experiment:
     name: whisper_zeroshot
     seed: 42
-    output_dir: results
 
 model:
     type: whisper
