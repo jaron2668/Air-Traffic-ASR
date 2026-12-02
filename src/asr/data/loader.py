@@ -1,10 +1,9 @@
-from torch.utils.data import DataLoader
-from asr.data.dataset import ASRDatasetCollection
+from torch.utils.data import DataLoader, Dataset
 from asr.data.collator import ASRCollator
 
 
 def create_dataloader(
-    dataset: ASRDatasetCollection,
+    dataset: Dataset,
     batch_size: int = 16,
     shuffle: bool = False,
     num_workers: int = 0,

@@ -11,7 +11,7 @@ import yaml
 import subprocess
 
 from asr.config.schema import ASRConfig
-from asr.data.factory import create_dataset
+from asr.data.factory import create_datasets
 from asr.data.loader import create_dataloader
 from asr.models.factory import create_model
 from asr.evaluation.evaluator import ASREvaluator
@@ -89,10 +89,21 @@ def run_evaluation(config: ASRConfig) -> dict:
 
     # == prep dataset/loader ==
 
-    dataset = create_dataset(config.data)
+    if not config.data.test:
+        raise ValueError(
+            "No test datasets configured. "
+            "Please define data.test in your YAML config."
+        )
+
+    datasets = create_datasets(config.data, seed=config.experiment.seed)
+
+    test_dataset = datasets["test"]
+
+    if test_dataset is None:
+        raise ValueError("No test dataset configured.")
 
     dataloader = create_dataloader(
-        dataset,
+        test_dataset,
         batch_size=config.runtime.batch_size,
         shuffle=False,
         num_workers=config.runtime.num_workers,
