@@ -1,5 +1,6 @@
 from torch import nn
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Any
 import numpy as np
 
@@ -21,6 +22,6 @@ class ASRModel(nn.Module, ABC):
         pass
     
     @abstractmethod
-    def save_adapter(self) -> None:
+    def save_adapter(self, output_path: Path | None = None) -> None:
         """Save the trained model adapter."""
         pass

@@ -6,6 +6,7 @@ from transformers import WhisperForConditionalGeneration, WhisperProcessor
 from typing import Any
 import numpy as np
 from dataclasses import dataclass
+from pathlib import Path
 
 @dataclass
 class WhisperConfig:
@@ -156,7 +157,6 @@ class WhisperModel(ASRModel):
     
     def _load_or_create_adapter(self, training: bool) -> None:
 
-        from pathlib import Path
         from peft import LoraConfig, PeftModel, get_peft_model
 
         adapter = self.config.adapter
@@ -167,13 +167,10 @@ class WhisperModel(ASRModel):
         if adapter.method != "lora":
             raise ValueError(f"Unsupported adapter method: {adapter.method}")
 
-        if adapter.path is None:
-            raise ValueError("An adapter path must be configured")
-
-        adapter_path = Path(adapter.path)
+        adapter_path = Path(adapter.path) if adapter.path is not None else None
 
         # existing adapter -> load it
-        if adapter_path.exists():
+        if adapter_path is not None and adapter_path.exists():
 
             if not (adapter_path / "adapter_config.json").exists():
                 raise ValueError(f"Invalid LoRA adapter directory: {adapter_path}")
@@ -190,6 +187,8 @@ class WhisperModel(ASRModel):
 
             # evaluation must never silently create an untrained adapter
             if not training:
+                if adapter_path is None:
+                    raise ValueError("An adapter path must be configured for evaluation")
                 raise FileNotFoundError(f"LoRA adapter not found: {adapter_path}")
 
             # create new LoRA adapter
@@ -207,12 +206,16 @@ class WhisperModel(ASRModel):
                 lora_config,
             )
 
-            print(f"Created new LoRA adapter for {adapter_path}")
+            print(
+                "Created new LoRA adapter"
+                if adapter_path is None
+                else f"Created new LoRA adapter for {adapter_path}"
+            )
 
         self.model.print_trainable_parameters()
 
 
-    def save_adapter(self) -> None:
+    def save_adapter(self, output_path: Path | None = None) -> None:
 
         if self.config.adapter is None:
             raise RuntimeError("Cannot save adapter: no adapter configured")
@@ -220,19 +223,16 @@ class WhisperModel(ASRModel):
         if not hasattr(self.model, "save_pretrained"):
             raise RuntimeError("Current model does not support adapter saving")
 
-        from pathlib import Path
+        config_path = self.config.adapter.path
 
-        if self.config.adapter.path is None:
+        if output_path is None and config_path is None:
             raise RuntimeError("Adapter path is not configured.")
 
-        adapter_path = Path(self.config.adapter.path)
+        adapter_path = output_path if output_path is not None else Path(config_path) # type: ignore - can't be None
 
-        adapter_path.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
+
+        adapter_path.mkdir(parents=True, exist_ok=True)
 
         self.model.save_pretrained(str(adapter_path))
 
         print(f"Saved LoRA adapter to {adapter_path}")
-

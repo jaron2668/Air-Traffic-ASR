@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+import os
 from typing import Any
 
 
@@ -6,7 +7,12 @@ from typing import Any
 class ExperimentConfig:
     name: str
     seed: int = 42
-    output_dir: str = "results"
+    tracking_uri: str = field(
+        default_factory=lambda: os.environ.get(
+            "MLFLOW_TRACKING_URI",
+            "http://localhost:5000",
+        )
+    )
 
 
 @dataclass

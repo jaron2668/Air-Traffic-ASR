@@ -23,11 +23,16 @@ def evaluate(
         "--set",
         help="Override config values (key=value).",
     ),
+    run_name: str | None = typer.Option(
+        None,
+        "--run-name",
+        help="Name of the MLflow training run whose adapter should be evaluated.",
+    ),
 ):
     """Evaluate an ASR model."""
 
     cfg = load_config(config, overrides)
-    metrics = run_evaluation(cfg)
+    metrics = run_evaluation(cfg, run_name=run_name)
 
     typer.echo("\nEvaluation results:")
 
@@ -49,11 +54,21 @@ def train(
         "--set",
         help="Override config values (key=value).",
     ),
+    run_name: str | None = typer.Option(
+        None,
+        "--run-name",
+        help="Unique MLflow run name; generated when omitted.",
+    ),
+    resume: bool = typer.Option(
+        False,
+        "--resume",
+        help="Resume the named training run from its latest checkpoint.",
+    ),
 ):
     """Train an ASR model."""
 
     cfg = load_config(config, overrides)
-    metrics = run_training(cfg)
+    metrics = run_training(cfg, run_name=run_name, resume=resume)
 
     typer.echo("\nTraining results:")
 
