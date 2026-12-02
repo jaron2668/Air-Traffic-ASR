@@ -39,3 +39,19 @@ uv run asr evaluate -c configs/whisper_fewshot.yaml
 
 MLflow uses `http://localhost:5000` by default. Set `MLFLOW_TRACKING_URI` to
 use another server. Runs and artifacts are stored in MLflow.
+
+### Track runs locally without an MLflow server
+
+From the repository root, use the Docker Compose data directory for local
+tracking without Docker:
+
+```bash
+mkdir -p docker/mlflow/mlflow-data
+export MLFLOW_TRACKING_URI="sqlite:///$PWD/docker/mlflow/mlflow-data/mlflow.db"
+
+uv run asr train -c configs/whisper_lora.yaml --run-name whisper-lora-offline
+```
+
+Docker Compose later opens the same database; the SQLite URI is only needed for
+host commands. Artifacts must also be stored under `docker/mlflow/mlflow-data`
+with a location accessible inside the container for them to appear in its UI.
