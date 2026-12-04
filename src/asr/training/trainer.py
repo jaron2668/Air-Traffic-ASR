@@ -98,6 +98,7 @@ class ASRTrainer:
 
         for epoch in range(start_epoch, self.config.epochs):
 
+            learning_rate = self.optimizer.param_groups[0]["lr"]
             train_loss = self.train_epoch()
 
             validation_loss = self.validate()
@@ -106,7 +107,7 @@ class ASRTrainer:
                 "epoch": epoch + 1,
                 "train_loss": train_loss,
                 "validation_loss": validation_loss,
-                "learning_rate": self.optimizer.param_groups[0]["lr"],
+                "learning_rate": learning_rate,
             }
 
             self.history.append(epoch_metrics)
