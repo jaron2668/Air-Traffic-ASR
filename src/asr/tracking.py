@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import mlflow
 from mlflow.entities import Run
 from mlflow.tracking import MlflowClient
 
 
+LOCAL_ARTIFACT_ROOT = Path.cwd() / "docker" / "mlflow" / "mlflow-data" / "artifacts"
 RUN_TYPE_TAG = "asr.run_type"
 TRAINING_RUN_TYPE = "training"
 EVALUATION_RUN_TYPE = "evaluation"
@@ -20,7 +23,11 @@ def create_tracking_client(tracking_uri: str, experiment_name: str) -> tuple[Mlf
 
     experiment = client.get_experiment_by_name(experiment_name)
     if experiment is None:
-        experiment_id = client.create_experiment(experiment_name)
+        create_experiment_kwargs = {}
+        if urlparse(tracking_uri).scheme == "sqlite":
+            LOCAL_ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
+            create_experiment_kwargs["artifact_location"] = LOCAL_ARTIFACT_ROOT.as_uri()
+        experiment_id = client.create_experiment(experiment_name, **create_experiment_kwargs)
     else:
         experiment_id = experiment.experiment_id
 

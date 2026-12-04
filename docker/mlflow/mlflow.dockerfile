@@ -1,8 +1,12 @@
 FROM python:3.10-slim
 
-RUN pip install mlflow==3.16.1
+RUN pip install mlflow==3.18.0
+
+COPY relocate_artifact_paths.py /usr/local/bin/relocate_artifact_paths.py
 
 EXPOSE 5000
+
+ENTRYPOINT ["python", "/usr/local/bin/relocate_artifact_paths.py"]
 
 CMD [ \
     "mlflow", "server", \

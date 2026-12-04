@@ -53,5 +53,14 @@ uv run asr train -c configs/whisper_lora.yaml --run-name whisper-lora-offline
 ```
 
 Docker Compose later opens the same database; the SQLite URI is only needed for
-host commands. Artifacts must also be stored under `docker/mlflow/mlflow-data`
-with a location accessible inside the container for them to appear in its UI.
+host commands. New experiments created this way store artifacts in
+`docker/mlflow/mlflow-data/artifacts`, so that directory can be transferred
+alongside the database. On container startup, the stored host paths for these
+experiments are relocated to `/mlflow/artifacts`; the container reads the same
+files through the `/mlflow` volume. The original database is backed up as
+`mlflow.db.pre-artifact-relocation` before the path metadata is changed.
+
+Experiments created before the explicit artifact location was added keep their
+original artifact location and are not relocated automatically. Their
+corresponding artifact files must also be copied into
+`docker/mlflow/mlflow-data/artifacts` before they can be read by the container.

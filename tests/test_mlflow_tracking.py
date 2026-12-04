@@ -148,6 +148,17 @@ class MlflowTrackingTests(unittest.TestCase):
 
         self.assertEqual(resolved.info.run_id, created.info.run_id)
 
+    def test_new_sqlite_experiment_uses_docker_artifact_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tracking_uri = f"sqlite:///{Path(directory) / 'mlflow.db'}"
+            artifact_root = Path(directory) / "artifacts"
+            with patch("asr.tracking.LOCAL_ARTIFACT_ROOT", artifact_root):
+                client, experiment_id = create_tracking_client(tracking_uri, "local-artifact-path-test")
+
+            experiment = client.get_experiment(experiment_id)
+
+        self.assertEqual(experiment.artifact_location, artifact_root.as_uri())
+
 
 if __name__ == "__main__":
     unittest.main()

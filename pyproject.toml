@@ -20,7 +20,7 @@ dependencies = [
     "typer>=0.29.3",
     "pyyaml>=6.0.4",
     "pytest>=9.2.0",
-    "mlflow>=3.16.1",
+    "mlflow==3.18.0", # needs the exact same version as dockerfile uses
 ]
 
 [project.scripts]

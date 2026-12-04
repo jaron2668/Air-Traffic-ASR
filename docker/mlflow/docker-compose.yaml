@@ -7,9 +7,3 @@ services:
             - "5000:5000"
         volumes:
             - "./mlflow-data:/mlflow"
-        networks:
-            - local-services
-
-networks:
-    local-services:
-        name: local-services
