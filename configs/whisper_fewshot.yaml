@@ -24,22 +24,12 @@ model:
 
 data:
     sampling_rate: 16000
-    train: null
-    validation: null
     test:
         - name: uwb_atcc
           split: test
           fraction: 1.0
 
 runtime:
-    batch_size: 8
+    batch_size: 16
     num_workers: 0
     pin_memory: true
-
-training:
-    epochs: 3
-    learning_rate: 0.0001
-    weight_decay: 0.01
-    warmup_steps: 0
-    gradient_accumulation_steps: 1
-    max_grad_norm: 1.0
