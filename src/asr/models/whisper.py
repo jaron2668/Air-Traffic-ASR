@@ -98,7 +98,8 @@ class WhisperModel(ASRModel):
         active_prompt = (prompt if prompt is not None else self.config.prompt)
         
         if active_prompt:
-            generation["prompt_ids"] = self.processor.get_prompt_ids(active_prompt, return_tensors="pt")
+            prompt_ids = self.processor.get_prompt_ids(active_prompt, return_tensors="pt")
+            generation["prompt_ids"] = prompt_ids.to(device=self.device)
         
         token_ids = self.model.generate(input_features=input_features, attention_mask=attention_mask, **generation)
         
