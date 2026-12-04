@@ -57,12 +57,12 @@ def train(
     run_name: str | None = typer.Option(
         None,
         "--run-name",
-        help="Unique MLflow run name; generated when omitted.",
+        help="Training run name; with --resume, the source run to continue.",
     ),
     resume: bool = typer.Option(
         False,
         "--resume",
-        help="Resume the named training run from its latest checkpoint.",
+        help="Continue the named run in a new linked MLflow run.",
     ),
 ):
     """Train an ASR model."""

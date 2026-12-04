@@ -24,6 +24,7 @@ from asr.evaluation.runner import run_evaluation
 from asr.models.base import ASRModel
 from asr.tracking import (
     BEST_ADAPTER_TAG,
+    LATEST_ADAPTER_TAG,
     LATEST_CHECKPOINT_TAG,
     create_tracking_client,
 )
@@ -126,32 +127,63 @@ def test_training_resume_and_evaluation_use_mlflow_artifacts():
             initial_metrics = run_training(config, run_name="named-adapter")
 
             config.training.epochs = 2
-            resumed_metrics = run_training(
-                config,
-                run_name="named-adapter",
-                resume=True,
-            )
+            with patch(
+                "asr.training.trainer.ASRTrainer.validate",
+                return_value=2.0,
+            ):
+                resumed_metrics = run_training(
+                    config,
+                    run_name="named-adapter",
+                    resume=True,
+                )
 
         client, experiment_id = create_tracking_client(
             tracking_uri,
             config.experiment.name,
         )
-        training_run = client.search_runs(
-            experiment_ids=[experiment_id],
-            filter_string="tags.asr.run_type = 'training'",
-        )[0]
-        checkpoint_artifact = training_run.data.tags[
+        source_run = client.get_run(initial_metrics["run_id"])
+        continuation_run = client.get_run(resumed_metrics["run_id"])
+        checkpoint_artifact = continuation_run.data.tags[
             LATEST_CHECKPOINT_TAG
         ]
-        adapter_artifact = training_run.data.tags[BEST_ADAPTER_TAG]
+        adapter_artifact = continuation_run.data.tags[BEST_ADAPTER_TAG]
+        latest_adapter_artifact = continuation_run.data.tags[
+            LATEST_ADAPTER_TAG
+        ]
         checkpoint_path = client.download_artifacts(
-            training_run.info.run_id,
+            continuation_run.info.run_id,
             checkpoint_artifact,
         )
         adapter_path = client.download_artifacts(
-            training_run.info.run_id,
+            continuation_run.info.run_id,
             adapter_artifact,
         )
+        latest_adapter_path = client.download_artifacts(
+            continuation_run.info.run_id,
+            latest_adapter_artifact,
+        )
+        checkpoint_artifacts = client.list_artifacts(
+            continuation_run.info.run_id,
+            "checkpoints",
+        )
+        adapter_artifacts = client.list_artifacts(
+            continuation_run.info.run_id,
+            "adapters",
+        )
+        source_checkpoint_path = client.download_artifacts(
+            source_run.info.run_id,
+            source_run.data.tags[LATEST_CHECKPOINT_TAG],
+        )
+        source_history_path = client.download_artifacts(
+            source_run.info.run_id,
+            "metadata/training_history.json",
+        )
+        continuation_history_path = client.download_artifacts(
+            continuation_run.info.run_id,
+            "metadata/training_history.json",
+        )
+        source_history = json.loads(Path(source_history_path).read_text(encoding="utf-8"))
+        continuation_history = json.loads(Path(continuation_history_path).read_text(encoding="utf-8"))
 
         with (
             patch(
@@ -178,7 +210,7 @@ def test_training_resume_and_evaluation_use_mlflow_artifacts():
         ):
             evaluation_metrics = run_evaluation(
                 config,
-                run_name="named-adapter",
+                run_name=resumed_metrics["run_name"],
             )
         assert download_artifacts.call_count == 1
         assert download_artifacts.call_args.args[1] == adapter_artifact
@@ -198,11 +230,35 @@ def test_training_resume_and_evaluation_use_mlflow_artifacts():
 
     assert initial_metrics["epochs_completed"] == 1
     assert resumed_metrics["epochs_completed"] == 2
+    assert resumed_metrics["start_epoch"] == 1
+    assert resumed_metrics["new_epochs"] == 1
+    assert resumed_metrics["source_run_id"] == initial_metrics["run_id"]
+    assert resumed_metrics["run_id"] != initial_metrics["run_id"]
+    assert resumed_metrics["run_name"] != "named-adapter"
+    assert continuation_run.data.tags["asr.source_run_id"] == source_run.info.run_id
+    assert continuation_run.data.tags["asr.source_run_name"] == "named-adapter"
+    assert continuation_run.data.tags["asr.start_epoch"] == "1"
+    assert continuation_run.data.params["training.epochs"] == "2"
+    assert continuation_run.data.metrics["epochs_completed"] == 2.0
+    assert continuation_run.data.metrics["new_epochs"] == 1.0
     assert Path(checkpoint_path).is_file()
     assert (Path(adapter_path) / "adapter_config.json").is_file()
+    assert (Path(latest_adapter_path) / "adapter_config.json").is_file()
+    assert [artifact.path for artifact in checkpoint_artifacts] == [
+        "checkpoints/last_checkpoint.pt"
+    ]
+    assert {artifact.path for artifact in adapter_artifacts} == {
+        "adapters/best",
+        "adapters/latest",
+    }
+    assert Path(source_checkpoint_path).is_file()
+    assert [row["epoch"] for row in source_history] == [1]
+    assert [row["epoch"] for row in continuation_history] == [1, 2]
     assert evaluation_metrics["n_samples"] == 1
     assert json.loads(Path(metrics_path).read_text(encoding="utf-8"))[
         "n_samples"
     ] == 1
     assert Path(predictions_path).is_file()
-    assert evaluation_run.data.tags["asr.source_run_name"] == "named-adapter"
+    assert evaluation_run.data.tags["asr.source_run_name"] == resumed_metrics["run_name"]
+    assert evaluation_run.data.tags["asr.source_run_id"] == resumed_metrics["run_id"]
+    assert evaluation_run.data.tags["asr.source_adapter_artifact"] == adapter_artifact

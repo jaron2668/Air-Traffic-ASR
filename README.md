@@ -24,11 +24,10 @@ Continue that run after increasing `training.epochs` in the config:
 uv run asr train -c configs/whisper_lora.yaml --run-name whisper-lora-r8 --resume
 ```
 
-Evaluate its best adapter:
+Resume creates a linked run. Use the `run_name` shown in its training results
+with `asr evaluate`.
 
-```bash
-uv run asr evaluate -c configs/whisper_lora.yaml --run-name whisper-lora-r8
-```
+Each run retains its best and latest adapters, latest checkpoint, and history.
 
 Run zero-shot or prompted evaluation without a run name:
 
