@@ -1,7 +1,9 @@
 import json
+import random
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 import math
+import numpy as np
 import torch
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import LambdaLR
@@ -18,12 +20,14 @@ class ASRTrainer:
         validation_loader,
         config,
         output_dir: Path,
+        adapter_output_path: Path,
     ):
         self.model = model
         self.train_loader = train_loader
         self.validation_loader = validation_loader
         self.config = config
         self.output_dir = output_dir
+        self.adapter_output_path = adapter_output_path
 
         self.device = next(model.parameters()).device
 
@@ -53,6 +57,7 @@ class ASRTrainer:
         )
 
         self.best_validation_loss = float("inf")
+        self.history: list[dict[str, int | float]] = []
 
         self.output_dir.mkdir(
             parents=True,
@@ -80,9 +85,14 @@ class ASRTrainer:
             lr_lambda,
         )
 
-    def train(self, start_epoch: int = 0) -> dict[str, Any]:
-
-        history = []
+    def train(
+        self,
+        start_epoch: int = 0,
+        on_epoch_end: Callable[
+            [int, dict[str, int | float], bool],
+            None,
+        ] | None = None,
+    ) -> dict[str, Any]:
 
         for epoch in range(start_epoch, self.config.epochs):
 
@@ -97,7 +107,7 @@ class ASRTrainer:
                 "learning_rate": self.optimizer.param_groups[0]["lr"],
             }
 
-            history.append(epoch_metrics)
+            self.history.append(epoch_metrics)
 
             print(
                 f"Epoch {epoch + 1}: "
@@ -105,25 +115,28 @@ class ASRTrainer:
                 f"validation_loss={validation_loss:.4f}"
             )
 
-            if validation_loss < self.best_validation_loss:
+            is_best = validation_loss < self.best_validation_loss
+            if is_best:
 
                 self.best_validation_loss = validation_loss
 
-                self.model.save_adapter()
+                self.model.save_adapter(self.adapter_output_path)
 
                 print("Saved new best adapter.")
 
+            with (self.output_dir / "training_history.json").open("w", encoding="utf-8") as file:
+                json.dump(self.history, file, indent=2)
+
             self.save_checkpoint(epoch + 1)
 
-        with (self.output_dir / "training_history.json").open(
-            "w",
-            encoding="utf-8",
-        ) as file:
-            json.dump(history, file, indent=2)
+            if on_epoch_end is not None:
+                on_epoch_end(epoch + 1, epoch_metrics, is_best)
 
         return {
             "best_validation_loss": self.best_validation_loss,
-            "epochs_completed": self.config.epochs,
+            "epochs_completed": (
+                self.history[-1]["epoch"] if self.history else start_epoch
+            ),
         }
 
     
@@ -228,7 +241,7 @@ class ASRTrainer:
         return total_loss / max(1, total_samples)
 
     
-    def save_checkpoint(self, epoch: int) -> None:
+    def save_checkpoint(self, epoch: int) -> Path:
 
         trainable_parameters = {
             name: parameter.detach().cpu()
@@ -243,12 +256,36 @@ class ASRTrainer:
             "scheduler": self.scheduler.state_dict(),
             "scaler": self.scaler.state_dict(),
             "best_validation_loss": self.best_validation_loss,
+            "history": self.history,
+            "rng_state": {
+                "python": random.getstate(),
+                "numpy": self._numpy_rng_state(),
+                "torch": torch.get_rng_state(),
+                "cuda": (
+                    torch.cuda.get_rng_state_all()
+                    if torch.cuda.is_available()
+                    else []
+                ),
+            },
         }
 
+        checkpoint_path = self.output_dir / "last_checkpoint.pt"
         torch.save(
             checkpoint,
-            self.output_dir / "last_checkpoint.pt",
+            checkpoint_path,
         )
+        return checkpoint_path
+
+    @staticmethod
+    def _numpy_rng_state() -> dict[str, Any]:
+        state = np.random.get_state()
+        return {
+            "bit_generator": state[0],
+            "keys": state[1].tolist(),
+            "position": state[2],
+            "has_gaussian": state[3],
+            "cached_gaussian": state[4],
+        }
 
 
     def load_checkpoint(self, checkpoint_path: Path) -> int:
@@ -283,10 +320,26 @@ class ASRTrainer:
         self.best_validation_loss = checkpoint[
             "best_validation_loss"
         ]
+        self.history = checkpoint["history"]
+
+        rng_state = checkpoint["rng_state"]
+        random.setstate(rng_state["python"])
+        numpy_state = rng_state["numpy"]
+        np.random.set_state(
+            (
+                numpy_state["bit_generator"],
+                np.asarray(numpy_state["keys"], dtype=np.uint32),
+                numpy_state["position"],
+                numpy_state["has_gaussian"],
+                numpy_state["cached_gaussian"],
+            )
+        )
+        torch.set_rng_state(rng_state["torch"])
+        if torch.cuda.is_available():
+            torch.cuda.set_rng_state_all(rng_state["cuda"])
 
         completed_epoch = checkpoint["epoch"]
 
         print(f"Resuming training after epoch {completed_epoch}")
 
         return completed_epoch
-

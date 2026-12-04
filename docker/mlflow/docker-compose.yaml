@@ -1,0 +1,9 @@
+services:
+    mlflow:
+        build:
+            context: .
+            dockerfile: mlflow.dockerfile
+        ports:
+            - "5000:5000"
+        volumes:
+            - "./mlflow-data:/mlflow"
