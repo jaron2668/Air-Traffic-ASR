@@ -55,7 +55,7 @@ class WhisperModel(ASRModel):
         # load whisper
         self.processor = WhisperProcessor.from_pretrained(config.model_name)
         
-        self.model = WhisperForConditionalGeneration.from_pretrained(config.model_name, torch_dtype=self.dtype)
+        self.model = WhisperForConditionalGeneration.from_pretrained(config.model_name, dtype=self.dtype)
         
         self.model.generation_config.language = config.language
         self.model.generation_config.task = config.task
@@ -83,8 +83,9 @@ class WhisperModel(ASRModel):
     def transcribe(self, audio_batch: list[np.ndarray], prompt: str | None = None, **kwargs):
         self.eval()
         
-        features = self.processor.feature_extractor(audio_batch, sampling_rate=16000, return_tensors="pt").input_features # type: ignore # TODO FIX ME
-        features = features.to(device=self.device, dtype=self.dtype)
+        features = self.processor.feature_extractor(audio_batch, sampling_rate=16000, return_attention_mask=True, return_tensors="pt")
+        input_features = features.input_features.to(device=self.device, dtype=self.dtype)
+        attention_mask = features.attention_mask.to(device=self.device)
         
         generation = {
             "language": self.config.language,
@@ -99,7 +100,7 @@ class WhisperModel(ASRModel):
         if active_prompt:
             generation["prompt_ids"] = self.processor.get_prompt_ids(active_prompt, return_tensors="pt")
         
-        token_ids = self.model.generate(input_features=features, **generation)
+        token_ids = self.model.generate(input_features=input_features, attention_mask=attention_mask, **generation)
         
         transcripts = self.processor.batch_decode(token_ids, skip_special_tokens=True)
         
