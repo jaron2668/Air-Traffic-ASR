@@ -101,6 +101,7 @@ def run_evaluation(
 
     source_run = None
     adapter_path = None
+    adapter_artifact = None
     if config.model.adapter is not None:
         if not run_name:
             raise ValueError("A training run name is required when evaluating an adapter")
@@ -131,6 +132,7 @@ def run_evaluation(
     if source_run is not None:
         run_tags["asr.source_run_id"] = source_run.info.run_id
         run_tags["asr.source_run_name"] = source_run.info.run_name
+        run_tags["asr.source_adapter_artifact"] = adapter_artifact
     evaluation_run = client.create_run(experiment_id, tags=run_tags)
 
     with mlflow.start_run(run_id=evaluation_run.info.run_id):

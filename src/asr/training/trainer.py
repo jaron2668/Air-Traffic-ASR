@@ -21,6 +21,7 @@ class ASRTrainer:
         config,
         output_dir: Path,
         adapter_output_path: Path,
+        latest_adapter_output_path: Path | None = None,
     ):
         self.model = model
         self.train_loader = train_loader
@@ -28,6 +29,7 @@ class ASRTrainer:
         self.config = config
         self.output_dir = output_dir
         self.adapter_output_path = adapter_output_path
+        self.latest_adapter_output_path = latest_adapter_output_path
 
         self.device = next(model.parameters()).device
 
@@ -123,6 +125,9 @@ class ASRTrainer:
                 self.model.save_adapter(self.adapter_output_path)
 
                 print("Saved new best adapter.")
+
+            if self.latest_adapter_output_path is not None:
+                self.model.save_adapter(self.latest_adapter_output_path)
 
             with (self.output_dir / "training_history.json").open("w", encoding="utf-8") as file:
                 json.dump(self.history, file, indent=2)

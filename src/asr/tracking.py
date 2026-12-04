@@ -14,7 +14,11 @@ RUN_TYPE_TAG = "asr.run_type"
 TRAINING_RUN_TYPE = "training"
 EVALUATION_RUN_TYPE = "evaluation"
 BEST_ADAPTER_TAG = "asr.best_adapter_artifact"
+LATEST_ADAPTER_TAG = "asr.latest_adapter_artifact"
 LATEST_CHECKPOINT_TAG = "asr.latest_checkpoint_artifact"
+BEST_ADAPTER_ARTIFACT = "adapters/best"
+LATEST_ADAPTER_ARTIFACT = "adapters/latest"
+LATEST_CHECKPOINT_ARTIFACT = "checkpoints/last_checkpoint.pt"
 
 
 def create_tracking_client(tracking_uri: str, experiment_name: str) -> tuple[MlflowClient, str]:
