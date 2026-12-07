@@ -67,25 +67,33 @@ class ASRTrainer:
         )
 
     def _create_scheduler(self):
-
         warmup_steps = self.config.warmup_steps
         total_steps = max(1, self.total_steps)
 
-        def lr_lambda(current_step: int):
-
+        def lr_lambda(current_step: int) -> float:
             if current_step < warmup_steps:
                 return current_step / max(1, warmup_steps)
 
-            progress = (
-                current_step - warmup_steps
-            ) / max(1, total_steps - warmup_steps)
-
+            progress = (current_step - warmup_steps) / max(
+                1, total_steps - warmup_steps
+            )
             return max(0.0, 1.0 - progress)
 
         return LambdaLR(
             self.optimizer,
             lr_lambda,
         )
+
+    def _rebase_scheduler_learning_rate(self) -> None:
+        multiplier = self.scheduler.lr_lambdas[0](self.scheduler.last_epoch)
+        learning_rates = [
+            base_lr * multiplier for base_lr in self.scheduler.base_lrs
+        ]
+
+        for group, lr in zip(self.optimizer.param_groups, learning_rates):
+            group["lr"] = lr
+
+        self.scheduler._last_lr = learning_rates
 
     def train(
         self,
@@ -257,6 +265,7 @@ class ASRTrainer:
 
         checkpoint = {
             "epoch": epoch,
+            "total_steps": self.total_steps,
             "trainable_parameters": trainable_parameters,
             "optimizer": self.optimizer.state_dict(),
             "scheduler": self.scheduler.state_dict(),
@@ -328,6 +337,18 @@ class ASRTrainer:
         ]
         self.history = checkpoint["history"]
 
+        completed_epoch = checkpoint["epoch"]
+        previous_total_steps = checkpoint.get("total_steps")
+        schedule_extended = (
+            previous_total_steps < self.total_steps
+            if previous_total_steps is not None
+            else completed_epoch < self.config.epochs
+            and any(group["lr"] <= 0 for group in self.optimizer.param_groups)
+        )
+
+        if schedule_extended:
+            self._rebase_scheduler_learning_rate()
+
         rng_state = checkpoint["rng_state"]
         random.setstate(rng_state["python"])
         numpy_state = rng_state["numpy"]
@@ -343,8 +364,6 @@ class ASRTrainer:
         torch.set_rng_state(rng_state["torch"])
         if torch.cuda.is_available():
             torch.cuda.set_rng_state_all(rng_state["cuda"])
-
-        completed_epoch = checkpoint["epoch"]
 
         print(f"Resuming training after epoch {completed_epoch}")
 
