@@ -7,8 +7,8 @@ model:
     name: openai/whisper-large-v3-turbo
     adapter:
         method: lora
-        r: 16
-        alpha: 32
+        r: 8
+        alpha: 16
         dropout: 0.05
 
         target_modules:

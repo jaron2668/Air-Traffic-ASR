@@ -1,0 +1,36 @@
+experiment:
+    name: whisper_prompt
+    seed: 42
+
+model:
+    type: whisper
+    name: openai/whisper-large-v3-turbo
+    adapter: null
+    prompt: >-
+        Air traffic control radio communication between controllers and pilots at
+        Prague airport, in English with a Czech accent. Numbers and letters are
+        spoken digit by digit.
+        Callsigns: csa, lufthansa, austrian, sky shuttle, aero flot, malaysian,
+        easy, german wings, qatari, air malta, scandinavian, air berlin, ryan air,
+        asterix, klm, lot, camber. Places: praha, radar, vienna, bratislava, rhein.
+        Waypoints: pepik, rapet, pemur, agnav, ledko, norku.
+        Do not add words.
+    params:
+        language: en
+        task: transcribe
+        num_beams: 1
+        max_new_tokens: 128
+        device: auto
+        dtype: float16
+
+data:
+    sampling_rate: 16000
+    test:
+        - name: uwb_atcc
+          split: test
+          fraction: 1.0
+
+runtime:
+    batch_size: 16
+    num_workers: 0
+    pin_memory: true

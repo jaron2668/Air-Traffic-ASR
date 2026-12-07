@@ -1,5 +1,5 @@
 experiment:
-    name: whisper_zeroshot
+    name: whisper_prompt
     seed: 42
 
 model:
@@ -7,12 +7,12 @@ model:
     name: openai/whisper-large-v3-turbo
     adapter: null
     prompt: >-
-        Air traffic control radio transcript in English. Example: Tower,
-        Falcon five eight three, runway two seven, cleared for takeoff, wind
-        two eight zero degrees, eight knots. Example: Falcon five eight three,
-        climb flight level one two zero, turn left heading three one zero.
-        Use standard aviation phraseology. Transcribe callsigns, runway
-        identifiers, headings, flight levels, QNH, and squawk digits as spoken.
+        Air traffic control radio communication between controllers and pilots at
+        Prague airport, in English with a Czech accent. Numbers and letters are
+        spoken digit by digit.
+        Example: lufthansa two five five zero, hello radar contact, climb flight
+        level three three zero, squawk one four five two, contact praha one three
+        five decimal one three five, good bye.
         Do not add words.
     params:
         language: en
