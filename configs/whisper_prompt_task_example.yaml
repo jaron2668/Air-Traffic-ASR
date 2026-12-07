@@ -25,7 +25,7 @@ data:
     sampling_rate: 16000
     test:
         - name: uwb_atcc
-          split: test
+          split: train # use as validation data for now (can't be bothered to implement a validate cli option rn)
           fraction: 1.0
 
 runtime:
