@@ -19,6 +19,13 @@ class WhisperConfig:
     
     num_beams: int = 1
     max_new_tokens: int = 128
+    no_repeat_ngram_size: int | None = None
+    repetition_penalty: float | None = None
+    suppress_tokens: list[int] | None = None
+    suppress_blank: bool | None = None
+    temperature: float | None = None
+    length_penalty: float | None = None
+    early_stopping: bool | None = None
     
     device: str = "auto"
     dtype: str = "auto"
@@ -94,6 +101,20 @@ class WhisperModel(ASRModel):
             "max_new_tokens": self.config.max_new_tokens,
             **kwargs,
         }
+
+        # only set if not none to keep default values
+        for key in (
+            "no_repeat_ngram_size",
+            "repetition_penalty",
+            "suppress_tokens",
+            "suppress_blank",
+            "temperature",
+            "length_penalty",
+            "early_stopping",
+        ):
+            value = getattr(self.config, key)
+            if value is not None:
+                generation[key] = value
         
         active_prompt = (prompt if prompt is not None else self.config.prompt)
         
