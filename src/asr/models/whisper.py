@@ -22,7 +22,6 @@ class WhisperConfig:
     no_repeat_ngram_size: int | None = None
     repetition_penalty: float | None = None
     suppress_tokens: list[int] | None = None
-    suppress_blank: bool | None = None
     temperature: float | None = None
     length_penalty: float | None = None
     early_stopping: bool | None = None
@@ -107,7 +106,6 @@ class WhisperModel(ASRModel):
             "no_repeat_ngram_size",
             "repetition_penalty",
             "suppress_tokens",
-            "suppress_blank",
             "temperature",
             "length_penalty",
             "early_stopping",

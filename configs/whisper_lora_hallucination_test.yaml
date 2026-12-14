@@ -22,7 +22,6 @@ model:
         max_new_tokens: 64
         no_repeat_ngram_size: 3
         repetition_penalty: 1.2
-        suppress_blank: true
         device: auto
         dtype: float16
 
